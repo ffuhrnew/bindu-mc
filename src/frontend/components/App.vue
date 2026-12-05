@@ -43,7 +43,7 @@
         <div ref="middle" class="flex h-full w-full overflow-auto">
 
             <!-- sidebar -->
-            <div class="bg-white flex w-72 min-w-72 flex-col dark:bg-zinc-950">
+            <div class="bg-white hidden sm:flex w-72 min-w-72 flex-col dark:bg-zinc-950" :class="{'!flex !w-full': $route.query.menu}">
                 <div class="flex grow flex-col overflow-y-auto border-r border-gray-200 bg-white dark:border-zinc-900 dark:bg-zinc-950">
 
                     <!-- navigation -->
@@ -299,9 +299,14 @@ dark:bg-zinc-800 dark:text-white dark:hover:bg-zinc-700 dark:focus-visible:outli
                 </div>
             </div>
 
-            <RouterView/>
+            <div class="flex flex-1 min-w-0 overflow-hidden" :class="{'max-sm:hidden': $route.query.menu}"><RouterView/></div>
 
         </div>
+        <nav class="sm:hidden grid grid-cols-3 border-t border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-950 dark:text-white">
+            <RouterLink class="py-4 text-center" active-class="font-bold text-blue-600" :to="{ name: 'messages' }">Chat</RouterLink>
+            <RouterLink class="py-4 text-center" active-class="font-bold text-blue-600" :to="{ name: 'nomadnetwork' }">Browser</RouterLink>
+            <RouterLink class="py-4 text-center" :to="{ query: { menu: 1 } }">Mehr</RouterLink>
+        </nav>
     </div>
 </template>
 

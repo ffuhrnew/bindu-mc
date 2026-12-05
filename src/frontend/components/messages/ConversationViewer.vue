@@ -17,7 +17,7 @@
             </div>
 
             <!-- peer info -->
-            <div>
+            <div class="min-w-0">
                 <div @click="updateCustomDisplayName" class="flex cursor-pointer">
                     <div v-if="selectedPeer.custom_display_name != null" class="my-auto mr-1 dark:text-white" title="Custom Display Name">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
@@ -31,7 +31,7 @@
 
                     <!-- destination hash -->
                     <div class="inline-block mr-1">
-                        <div><{{ selectedPeer.destination_hash }}></div>
+                        <div class="max-sm:max-w-[55vw] truncate"><{{ selectedPeer.destination_hash }}></div>
                     </div>
 
                     <div class="inline-block">

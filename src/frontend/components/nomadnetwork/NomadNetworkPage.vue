@@ -2,6 +2,7 @@
 
     <!-- nomadnetwork sidebar -->
     <NomadNetworkSidebar
+        class="max-sm:!w-full max-sm:!min-w-0" :class="{ 'max-sm:hidden': selectedNode }"
         :nodes="nodes"
         :favourites="favourites"
         :selected-destination-hash="selectedNode?.destination_hash"
@@ -9,7 +10,7 @@
         @rename-favourite="onRenameFavourite"
         @remove-favourite="onRemoveFavourite"/>
 
-   <div class="flex flex-col flex-1 overflow-hidden min-w-full sm:min-w-[500px] dark:bg-zinc-950">
+   <div class="flex flex-col flex-1 overflow-hidden sm:min-w-[500px] dark:bg-zinc-950" :class="{ 'max-sm:hidden': !selectedNode }">
     <!-- node -->
     <div v-if="selectedNode" class="flex flex-col h-full bg-white dark:bg-zinc-950 overflow-hidden sm:m-2 sm:border dark:border-zinc-800 sm:rounded-xl sm:shadow dark:shadow-zinc-900">
         <!-- header -->

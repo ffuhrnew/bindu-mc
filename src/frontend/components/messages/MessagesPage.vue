@@ -1,13 +1,14 @@
 <template>
 
     <MessagesSidebar
+        class="max-sm:!w-full max-sm:!min-w-0" :class="{ 'max-sm:hidden': selectedPeer }"
         :conversations="conversations"
         :peers="peers"
         :selected-destination-hash="selectedPeer?.destination_hash"
         @conversation-click="onConversationClick"
         @peer-click="onPeerClick"/>
 
-    <div class="flex flex-col flex-1 overflow-hidden min-w-full sm:min-w-[500px] dark:bg-zinc-950">
+    <div class="flex flex-col flex-1 overflow-hidden sm:min-w-[500px] dark:bg-zinc-950" :class="{ 'max-sm:hidden': !selectedPeer }">
 
         <!-- messages tab -->
         <ConversationViewer
