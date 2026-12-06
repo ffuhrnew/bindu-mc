@@ -1,0 +1,39 @@
+name: bindu-mc Linux
+
+# Baut die Linux-App (AppImage, x86_64) mit eigener RNS-Instanz.
+# Starten: GitHub -> Actions -> "bindu-mc Linux" -> Run workflow. Das Ergebnis liegt danach
+# unter der Ausfuehrung als Artefakt (.AppImage). Der Build von MeshChat (build.yml) bleibt unberuehrt.
+on:
+  workflow_dispatch:
+
+jobs:
+  build_linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python-Pakete (rns und lxmf jeweils neueste)
+        run: |
+          pip install -r requirements.txt
+          pip install --upgrade rns lxmf
+          pip list | grep -iE "^(rns|lxmf|cx.freeze) "
+
+      - name: Node-Pakete
+        run: npm ci
+
+      - name: App bauen
+        run: npm run dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bindu-mc-linux-x64
+          path: dist/*.AppImage
+          if-no-files-found: error
