@@ -8,9 +8,9 @@
                     <img class="w-12 h-12" src="/assets/images/logo-chat-bubble.png" />
                 </div>
                 <div class="my-auto">
-                    <div @click="onAppNameClick" class="font-bold cursor-pointer text-gray-900 dark:text-zinc-100">Reticulum MeshChat</div>
+                    <div @click="onAppNameClick" class="font-bold cursor-pointer text-gray-900 dark:text-zinc-100">Bindu MC</div>
                     <div class="text-sm text-gray-700 dark:text-white">
-                        Developed by
+                        Fork of Reticulum MeshChat by
                         <a target="_blank" href="https://liamcottle.com" class="text-blue-500 dark:text-blue-400">Liam Cottle</a>
                     </div>
                 </div>
