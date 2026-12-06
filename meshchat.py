@@ -2401,7 +2401,7 @@ class ReticulumMeshChat:
             "auto_send_failed_messages_to_propagation_node": self.config.auto_send_failed_messages_to_propagation_node.get(),
             "show_suggested_community_interfaces": self.config.show_suggested_community_interfaces.get(),
             "lxmf_local_propagation_node_enabled": self.config.lxmf_local_propagation_node_enabled.get(),
-            "lxmf_local_propagation_node_address_hash": self.message_router.propagation_destination.hexhash,
+            "lxmf_local_propagation_node_address_hash": getattr(self.message_router.propagation_destination, "hexhash", None),  # bindu-mc: LXMF >= 1.3 legt das Ziel erst beim Einschalten an
             "lxmf_preferred_propagation_node_destination_hash": self.config.lxmf_preferred_propagation_node_destination_hash.get(),
             "lxmf_preferred_propagation_node_auto_sync_interval_seconds": self.config.lxmf_preferred_propagation_node_auto_sync_interval_seconds.get(),
             "lxmf_preferred_propagation_node_last_synced_at": self.config.lxmf_preferred_propagation_node_last_synced_at.get(),
