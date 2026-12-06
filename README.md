@@ -4,6 +4,8 @@
 
 <h2 align="center">Reticulum MeshChat</h2>
 
+<p align="center"><b>Bindu MC</b> ist ein Fork von <a href="https://github.com/liamcottle/reticulum-meshchat">liamcottle/reticulum-meshchat</a> (MIT-Lizenz, &copy; Liam Cottle) mit Knotenverwaltung, Dienst-Installer und Standalone-Modus. Eigener App-Name, eigene App-ID und eigener Datenordner (<code>~/.bindu-mc</code>), damit es neben dem Original installiert werden kann.</p>
+
 <p align="center">
 <a href="https://discord.gg/APQSQZNV7t"><img src="https://img.shields.io/badge/Discord-Liam%20Cottle's%20Discord-%237289DA?style=flat&logo=discord" alt="discord"/></a>
 <a href="https://twitter.com/liamcottle"><img src="https://img.shields.io/badge/Twitter-@liamcottle-%231DA1F2?style=flat&logo=twitter" alt="twitter"/></a>
