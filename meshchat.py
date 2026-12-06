@@ -2063,6 +2063,10 @@ class ReticulumMeshChat:
                     print("failed to launch web browser")
 
         # create and run web app
+        # bindu-mc: Nodes-Tab (eigene Dateien in bindu_nodes/)
+        from bindu_nodes.api import register_routes as register_bindu_node_routes
+        register_bindu_node_routes(routes, self)
+
         app = web.Application(client_max_size=1024 * 1024 * 50)  # allow uploading files up to 50mb
         app.add_routes(routes)
         app.add_routes([web.static('/', get_file_path("public/"))])  # serve anything in public folder

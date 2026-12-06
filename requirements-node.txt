@@ -1,0 +1,8 @@
+# Laufzeitpakete für Nodes (ohne cx_freeze und Electron-Build).
+# rns und lxmf bewusst ohne Version: dieser Fork folgt jeweils der neuesten Ausgabe.
+aiohttp
+rns
+lxmf
+peewee<4
+websockets
+psutil
