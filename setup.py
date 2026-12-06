@@ -23,6 +23,8 @@ setup(
                 # https://github.com/marcelotduarte/cx_Freeze/discussions/2039
                 # https://github.com/marcelotduarte/cx_Freeze/issues/2041
                 'RNS',
+                # bindu-mc: Nodes-Tab (wird in meshchat.py erst beim Start importiert)
+                'bindu_nodes',
             ],
             # files that are required
             'include_files': [

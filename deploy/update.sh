@@ -6,6 +6,7 @@
 #   BRANCH=nodes-tab sh deploy/update.sh
 #   SKIP_BUILD=1 sh deploy/update.sh    # Frontend nicht neu bauen (z. B. nur Python geändert)
 #   SKIP_SERVICE=1 sh deploy/update.sh  # Dienst nicht anfassen
+#   MODE=standalone sh deploy/update.sh # Geraet ohne rnsd (einmalig angeben, der Modus bleibt danach)
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -27,5 +28,9 @@ venv/bin/pip install -q --upgrade -r requirements-node.txt
 venv/bin/pip list 2>/dev/null | grep -iE "^(rns|lxmf) " | sed 's/^/  /'
 
 if [ "${SKIP_SERVICE:-0}" != 1 ]; then
-  sudo sh deploy/install-service.sh
+  case "${MODE:-}" in
+    standalone) sudo sh deploy/install-service.sh --standalone ;;
+    client) sudo sh deploy/install-service.sh --client ;;
+    *) sudo sh deploy/install-service.sh ;;
+  esac
 fi

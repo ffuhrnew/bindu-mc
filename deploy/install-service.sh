@@ -7,22 +7,59 @@
 # wie Reticulum es selbst tut (Hash ueber die Transport-Identity), und traegt nur
 # diesen Wert ein. Die vorhandene Config wird nur gelesen.
 #
-#   sudo sh deploy/install-service.sh
+#   sudo sh deploy/install-service.sh               # Modus bleibt, wie er war (neu: client)
+#   sudo sh deploy/install-service.sh --client      # an vorhandene rnsd-Instanz anhaengen
+#   sudo sh deploy/install-service.sh --standalone  # Geraet OHNE rnsd: bindu-mc oeffnet seine eigenen
+#                                                   # Interfaces (RNode, TCP, ...); einrichten in der Oberflaeche
 set -eu
 
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 RNSCFG=${RNSCFG:-/etc/reticulum}
 SVCUSER=bindu-mc
 HOMEDIR=/var/lib/bindu-mc
+MODE=
+for arg in "$@"; do
+  case "$arg" in
+    --client) MODE=client ;;
+    --standalone) MODE=standalone ;;
+    *) echo "Unbekannte Option: $arg"; exit 1 ;;
+  esac
+done
+[ -n "$MODE" ] || MODE=$(cat "$HOMEDIR/mode" 2>/dev/null || echo client)
 
 [ "$(id -u)" = 0 ] || { echo "Bitte mit sudo starten."; exit 1; }
 [ -f "$SRC/public/index.html" ] || { echo "Frontend fehlt: erst 'npx vite build' in $SRC"; exit 1; }
 [ -x "$SRC/venv/bin/python" ] || { echo "venv fehlt: $SRC/venv"; exit 1; }
-[ -f "$RNSCFG/config" ] || { echo "Keine Reticulum-Config in $RNSCFG"; exit 1; }
+if [ "$MODE" = client ]; then
+  [ -f "$RNSCFG/config" ] || { echo "Keine Reticulum-Config in $RNSCFG (Geraet ohne rnsd? dann: --standalone)"; exit 1; }
+fi
 
 id "$SVCUSER" >/dev/null 2>&1 || useradd --system --user-group --home-dir "$HOMEDIR" --shell /usr/sbin/nologin "$SVCUSER"
 install -d -o "$SVCUSER" -g "$SVCUSER" -m 700 "$HOMEDIR" "$HOMEDIR/reticulum" "$HOMEDIR/storage"
 
+echo "$MODE" > "$HOMEDIR/mode"
+if [ "$MODE" = standalone ]; then
+  # Eigene Instanz mit eigenem Namen: sie haengt sich nie versehentlich an eine fremde Instanz.
+  # Interfaces (RNode, TCP, ...) fuegst du in der Oberflaeche unter "Interfaces" hinzu.
+  if [ ! -f "$HOMEDIR/reticulum/config" ]; then
+    cat > "$HOMEDIR/reticulum/config" <<'CFG'
+[reticulum]
+  enable_transport = No
+  share_instance = Yes
+  instance_name = bindu-mc
+
+[interfaces]
+  [[Default Interface]]
+    type = AutoInterface
+    enabled = yes
+CFG
+  fi
+  echo bindu-mc > "$HOMEDIR/instance_name"
+  chown "$SVCUSER:$SVCUSER" "$HOMEDIR/reticulum/config" "$HOMEDIR/instance_name"
+  chmod 600 "$HOMEDIR/reticulum/config"
+  # Serielle RNodes (USB) und Bluetooth brauchen diese Gruppen, soweit vorhanden
+  for g in dialout plugdev bluetooth; do getent group "$g" >/dev/null 2>&1 && usermod -aG "$g" "$SVCUSER"; done
+else
 "$SRC/venv/bin/python" -B - "$RNSCFG" "$HOMEDIR" <<'PY'
 import os, sys
 import RNS
@@ -49,6 +86,7 @@ with open(os.path.join(home, "instance_name"), "w") as f:
     f.write(r.get("instance_name", "default"))
 PY
 chown "$SVCUSER:$SVCUSER" "$HOMEDIR/reticulum/config" "$HOMEDIR/instance_name"
+fi
 rmdir "$SRC/storage" 2>/dev/null || true   # leerer Rest einer frueheren Anleitung
 chmod -R a+rX "$SRC"
 
