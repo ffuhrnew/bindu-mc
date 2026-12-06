@@ -314,12 +314,31 @@ class ReticulumMeshChat:
         async def index(request):
 
             comports = []
+            seen = set()
             for comport in list_ports.comports():
+                # in containers /sys lists host devices that have no node in /dev
+                if not os.path.exists(comport.device):
+                    continue
+                seen.add(comport.device)
                 comports.append({
                     "device": comport.device,
                     "product": comport.product,
                     "serial_number": comport.serial_number,
+                    "serial": comport.serial_number,
                 })
+
+            # stable names (udev symlinks, passed-through devices) that are not listed above
+            import glob
+            for pattern in ("/dev/ttyRNODE*", "/dev/serial/by-id/*"):
+                for device in sorted(glob.glob(pattern)):
+                    if device not in seen:
+                        seen.add(device)
+                        comports.append({
+                            "device": device,
+                            "product": "fester Name",
+                            "serial_number": None,
+                            "serial": None,
+                        })
 
             return web.json_response({
                 "comports": comports,
