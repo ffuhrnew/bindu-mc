@@ -1756,8 +1756,18 @@ class ReticulumMeshChat:
                 if "hash" in interface and interface["hash"]:
                     interface["hash"] = interface["hash"].hex()
 
+            # newer RNS versions add more bytes fields (e.g. remote_transport_id)
+            def _hexify(value):
+                if isinstance(value, (bytes, bytearray)):
+                    return bytes(value).hex()
+                if isinstance(value, dict):
+                    return {k: _hexify(v) for k, v in value.items()}
+                if isinstance(value, (list, tuple)):
+                    return [_hexify(v) for v in value]
+                return value
+
             return web.json_response({
-                "interface_stats": interface_stats,
+                "interface_stats": _hexify(interface_stats),
             })
 
         # get path table
