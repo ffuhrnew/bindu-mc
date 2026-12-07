@@ -171,3 +171,91 @@ def register_routes(routes, chat):
             return id_fail(exc)
         restart_soon()
         return web.json_response({"restarting": True})
+
+    # -- Eigener NomadNet-Node ---------------------------------------------------------------------------------
+    import base64 as _b64
+    from .nomadhost import NomadHost, NomadHostError
+
+    nh = {"host": None}
+
+    def nomad():
+        if nh["host"] is None:
+            nh["host"] = NomadHost(chat)
+        return nh["host"]
+
+    def nh_fail(exc):
+        return web.json_response({"error": str(exc)}, status=400)
+
+    try:
+        nomad().autostart()  # war der Node eingeschaltet, kommt er mit dem Start wieder und announct
+    except Exception as exc:
+        import logging
+        logging.getLogger("bindu.nomadhost").warning("Node-Autostart fehlgeschlagen: %s", exc)
+
+    @routes.get("/api/v1/bindu/nomadnode")
+    async def nomad_status(request):
+        return web.json_response(await run(nomad().status))
+
+    @routes.post("/api/v1/bindu/nomadnode/config")
+    async def nomad_config(request):
+        data = await body(request)
+        try:
+            await run(lambda: nomad().configure(
+                enabled=data.get("enabled"), name=data.get("name"), interval_min=data.get("interval_min")))
+        except NomadHostError as exc:
+            return nh_fail(exc)
+        return web.json_response(await run(nomad().status))
+
+    @routes.post("/api/v1/bindu/nomadnode/announce")
+    async def nomad_announce(request):
+        try:
+            await run(nomad().announce)
+        except NomadHostError as exc:
+            return nh_fail(exc)
+        return web.json_response(await run(nomad().status))
+
+    @routes.get("/api/v1/bindu/nomadnode/pages/{name}")
+    async def nomad_page_get(request):
+        try:
+            name = nomad().check_name(request.match_info["name"], mu=True)
+            return web.json_response({"name": name, "content": await run(nomad().read_page, name)})
+        except NomadHostError as exc:
+            return nh_fail(exc)
+
+    @routes.put("/api/v1/bindu/nomadnode/pages/{name}")
+    async def nomad_page_put(request):
+        data = await body(request)
+        try:
+            name = await run(nomad().write_page, request.match_info["name"], str(data.get("content", "")))
+        except NomadHostError as exc:
+            return nh_fail(exc)
+        return web.json_response({"name": name})
+
+    @routes.delete("/api/v1/bindu/nomadnode/pages/{name}")
+    async def nomad_page_del(request):
+        try:
+            await run(nomad().delete_page, request.match_info["name"])
+        except NomadHostError as exc:
+            return nh_fail(exc)
+        return web.json_response({})
+
+    @routes.put("/api/v1/bindu/nomadnode/files/{name}")
+    async def nomad_file_put(request):
+        data = await body(request)
+        try:
+            raw = _b64.b64decode(str(data.get("base64", "")), validate=True)
+        except Exception:
+            return nh_fail(NomadHostError("Datei ist kein gueltiges Base64."))
+        try:
+            name = await run(nomad().write_file, request.match_info["name"], raw)
+        except NomadHostError as exc:
+            return nh_fail(exc)
+        return web.json_response({"name": name})
+
+    @routes.delete("/api/v1/bindu/nomadnode/files/{name}")
+    async def nomad_file_del(request):
+        try:
+            await run(nomad().delete_file, request.match_info["name"])
+        except NomadHostError as exc:
+            return nh_fail(exc)
+        return web.json_response({})

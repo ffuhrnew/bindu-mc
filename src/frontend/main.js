@@ -32,6 +32,11 @@ const router = createRouter({
             component: defineAsyncComponent(() => import("./components/bindu-identities/IdentitiesPage.vue")),
         },
         {
+            name: "bindu-nomadhost",
+            path: '/mynode',
+            component: defineAsyncComponent(() => import("./components/bindu-nomadhost/NomadHostPage.vue")),
+        },
+        {
             name: "bindu-nodes",
             path: '/nodes',
             component: defineAsyncComponent(() => import("./components/bindu-nodes/NodesPage.vue")),
