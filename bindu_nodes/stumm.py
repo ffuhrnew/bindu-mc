@@ -82,8 +82,9 @@ def install(storage_dir, running_identity_hash):
             h = ident.hash.hex()
             if _managed(h) and h not in allowed_set():
                 _state["blocked"] += 1
-                RNS.log("bindu: Announce von %s (%s) gesperrt, Identity ist nicht freigegeben" % (
-                    RNS.prettyhexrep(self.hash), h[:8]), RNS.LOG_NOTICE)
+                art = "Antwort auf Pfadanfrage" if kwargs.get("path_response") else "Announce"
+                RNS.log("bindu: %s von %s (%s) gesperrt, Identity ist nicht freigegeben" % (
+                    art, RNS.prettyhexrep(self.hash), h[:8]), RNS.LOG_NOTICE)
                 return None
         return original(self, *args, **kwargs)
 
