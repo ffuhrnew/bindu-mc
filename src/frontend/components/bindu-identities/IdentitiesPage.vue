@@ -28,6 +28,16 @@
                     <div class="text-xs text-gray-600 dark:text-zinc-400">LXMF-Adresse</div>
                     <div class="break-all font-mono text-xs">{{ i.lxmf_address }}</div>
 
+                    <label class="flex items-start gap-2 pt-1 text-sm">
+                        <input type="checkbox" class="mt-1" :checked="i.announce_erlaubt" :disabled="busy" @change="setAnnounce(i, $event.target.checked)"/>
+                        <span>
+                            Announces erlauben
+                            <span class="block text-xs text-gray-600 dark:text-zinc-400">
+                                {{ i.announce_erlaubt ? "Diese Identity darf sich im Netz melden (Chat-Adresse, Anrufe, eigener Node)." : "Gesperrt: Diese Identity sendet nichts, auch nicht als Antwort auf Pfadanfragen. Richtig für Identities, mit denen nur Nodes verwaltet werden." }}
+                            </span>
+                        </span>
+                    </label>
+
                     <div class="flex flex-wrap gap-2 pt-1">
                         <button v-if="!i.active" type="button" :disabled="busy || !data.can_switch"
                                 class="rounded bg-gray-600 dark:bg-zinc-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
@@ -128,6 +138,14 @@ export default {
                 this.newName = "";
                 await this.load();
             }
+        },
+        async setAnnounce(i, on) {
+            if (on && !window.confirm("Diese Identity darf danach announcen und ist im Netz sichtbar. Wirklich erlauben?")) {
+                await this.load();
+                return;
+            }
+            await this.call(`/api/v1/bindu/identities/${i.hash}/announce`, { erlaubt: on });
+            await this.load();
         },
         async rename(i) {
             const name = window.prompt("Neuer Name", i.name || "");

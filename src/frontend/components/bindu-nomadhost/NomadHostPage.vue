@@ -10,6 +10,10 @@
             <div v-if="loadError" class="rounded bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-200 p-2 text-sm">{{ loadError }}</div>
             <div v-if="error" class="rounded bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-200 p-2 text-sm break-words">{{ error }}</div>
 
+            <div v-if="st && !st.announce_erlaubt" class="rounded bg-yellow-100 dark:bg-yellow-950 text-yellow-900 dark:text-yellow-100 p-2 text-sm">
+                Die laufende Identity darf nicht announcen (Sperre). Der Node bleibt unsichtbar und unerreichbar.
+                Zum Hosten die Identity unter „Identitäten“ freigeben oder eine andere Identity verwenden.
+            </div>
             <div v-if="st" class="rounded border border-gray-200 dark:border-zinc-700 p-3 space-y-3">
                 <div class="flex items-center gap-2">
                     <span class="font-semibold">Node</span>

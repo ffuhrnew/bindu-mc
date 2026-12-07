@@ -152,6 +152,15 @@ def register_routes(routes, chat):
             return id_fail(exc)
         return web.json_response({})
 
+    @routes.post("/api/v1/bindu/identities/{hash}/announce")
+    async def identity_announce_allowed(request):
+        data = await body(request)
+        try:
+            await run(idstore().set_announce, id_hash(request), bool(data.get("erlaubt")))
+        except IdentityError as exc:
+            return id_fail(exc)
+        return web.json_response({})
+
     @routes.post("/api/v1/bindu/identities/{hash}/remove")
     async def identity_remove(request):
         try:

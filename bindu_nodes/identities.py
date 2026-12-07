@@ -19,6 +19,8 @@ import sys
 import threading
 import time
 
+from . import stumm
+
 HASH_RE = re.compile(r"^[0-9a-f]{32}$")
 KEY_LEN = 64  # RNS-Identity: 32 Byte X25519 + 32 Byte Ed25519 (privat)
 
@@ -116,12 +118,18 @@ class IdentityStore:
                 "lxmf_address": self._lxmf_address(identity),
                 "active": hexhash == running,
                 "has_data": os.path.isdir(os.path.join(self.storage_dir, "identities", hexhash)),
+                "announce_erlaubt": stumm.is_allowed(hexhash),
             })
         items.sort(key=lambda i: (not i["active"], i["name"].lower(), i["hash"]))
         # Wechsel ist nur moeglich, wenn die Identity aus <storage>/identity kommt (nicht per Startparameter erzwungen)
         on_disk = self._active_hash_on_disk()
         return {"identities": items, "running": running, "can_switch": on_disk == running,
                 "pending": on_disk if on_disk and on_disk != running else None}
+
+    def set_announce(self, hexhash, value):
+        if not os.path.exists(self._path(hexhash)):
+            raise IdentityError("Identity unbekannt.")
+        stumm.set_allowed(self.storage_dir, hexhash, bool(value))
 
     def add(self, key: bytes, name: str):
         identity = self._load(key)

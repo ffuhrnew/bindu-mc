@@ -110,7 +110,10 @@ class NomadHost:
             if self.cfg["enabled"]:
                 self._start()
                 if not was:
-                    self.announce()
+                    try:
+                        self.announce()
+                    except NomadHostError:
+                        pass  # gesperrte Identity: Status zeigt den Grund, Seiten werden trotzdem vorbereitet
                 else:
                     self._wake.set()  # neues Intervall uebernehmen
             else:
@@ -271,8 +274,12 @@ class NomadHost:
                     self.RNS.log("bindu/nomadhost: Announce fehlgeschlagen: %s" % exc, self.RNS.LOG_ERROR)
 
     def announce(self):
+        from . import stumm
         if not self.cfg["enabled"]:
             raise NomadHostError("Der Node ist ausgeschaltet.")
+        if not stumm.is_allowed(self.identity_hash):
+            raise NomadHostError("Diese Identity darf nicht announcen. Freigeben unter Identitäten (Announces erlauben) "
+                                 "oder eine andere Identity für den Node verwenden.")
         with self._lock:
             self._ensure_destination().announce(app_data=self.cfg["name"].encode("utf-8"))
             self.last_announce = time.time()
@@ -281,7 +288,10 @@ class NomadHost:
     def autostart(self):
         if self.cfg["enabled"]:
             self._start()
-            self.announce()
+            try:
+                self.announce()
+            except NomadHostError:
+                pass
 
     # -- Status ------------------------------------------------------------------------------------------------
     def status(self):
@@ -297,6 +307,7 @@ class NomadHost:
                 "destination_hash": dest.hash.hex() if dest is not None else self._expected_hash(),
                 "pages": self._listing(self.pages_dir, ".mu"),
                 "files": self._listing(self.files_dir),
+                "announce_erlaubt": __import__("bindu_nodes.stumm", fromlist=["x"]).is_allowed(self.identity_hash),
                 "last_announce": self.last_announce,
                 "announce_count": self.announce_count,
                 "requests_served": self.requests_served,

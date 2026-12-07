@@ -114,6 +114,10 @@ class ReticulumMeshChat:
         self.reticulum = RNS.Reticulum(reticulum_config_dir)
         self.identity = identity
 
+        # bindu-mc: Identities senden nur Announces, wenn sie freigegeben sind (siehe bindu_nodes/stumm.py)
+        from bindu_nodes import stumm as bindu_stumm
+        bindu_stumm.install(self.storage_dir, self.identity.hash.hex())
+
         # init lxmf router
         self.message_router = LXMF.LXMRouter(identity=self.identity, storagepath=lxmf_router_path)
         self.message_router.PROCESSING_INTERVAL = 1
@@ -2105,6 +2109,11 @@ class ReticulumMeshChat:
 
     # handle announcing
     async def announce(self):
+
+        # bindu-mc: gesperrte Identity sendet nichts und tut auch nicht so
+        from bindu_nodes import stumm as bindu_stumm
+        if not bindu_stumm.is_allowed(self.identity.hash.hex()):
+            return
 
         # update last announced at timestamp
         self.config.last_announced_at.set(int(time.time()))
