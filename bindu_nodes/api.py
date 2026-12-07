@@ -92,7 +92,8 @@ def register_routes(routes, chat):
     @routes.get("/api/v1/bindu/nodes/log")
     async def log(request):
         since = int(request.query.get("since", "0") or 0)
-        return web.json_response(backend().events(since))
+        loop = asyncio.get_running_loop()
+        return web.json_response(await loop.run_in_executor(None, backend().events, since))
 
     # -- Identitaeten ------------------------------------------------------------------------------------------
     from .identities import HASH_RE as ID_HASH_RE, IdentityError, IdentityStore, restart_soon

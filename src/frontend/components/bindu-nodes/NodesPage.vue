@@ -203,12 +203,17 @@ export default {
             this.logTimer = null;
         },
         async pollLog() {
+            if (this.logPolling) return; // keine überlappenden Abfragen (sonst doppelte Zeilen)
+            this.logPolling = true;
             try {
                 const res = await window.axios.get("/api/v1/bindu/nodes/log", { params: { since: this.logLast } });
-                this.log.push(...res.data.events);
-                this.logLast = res.data.last;
+                const fresh = res.data.events.filter((e) => e.id > this.logLast);
+                this.log.push(...fresh);
+                this.logLast = Math.max(this.logLast, res.data.last);
                 if (this.log.length > 200) this.log.splice(0, this.log.length - 200);
-            } catch (e) { /* Protokoll ist nur Beiwerk */ }
+            } catch (e) { /* Protokoll ist nur Beiwerk */ } finally {
+                this.logPolling = false;
+            }
         },
         onLogToggle(ev) {
             if (ev.target.open) this.pollLog();
