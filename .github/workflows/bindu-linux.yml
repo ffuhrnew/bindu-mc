@@ -20,10 +20,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Python-Pakete (rns und lxmf jeweils neueste)
+      - name: Python-Pakete (rns und lxmf fest, siehe requirements.txt)
         run: |
           pip install -r requirements.txt
-          pip install --upgrade rns lxmf
           pip list | grep -iE "^(rns|lxmf|cx.freeze) "
 
       - name: Node-Pakete
