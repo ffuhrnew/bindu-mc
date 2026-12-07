@@ -93,3 +93,80 @@ def register_routes(routes, chat):
     async def log(request):
         since = int(request.query.get("since", "0") or 0)
         return web.json_response(backend().events(since))
+
+    # -- Identitaeten ------------------------------------------------------------------------------------------
+    from .identities import HASH_RE as ID_HASH_RE, IdentityError, IdentityStore, restart_soon
+
+    ids = {"store": None}
+
+    def idstore():
+        if ids["store"] is None:
+            ids["store"] = IdentityStore(chat)
+        return ids["store"]
+
+    def id_hash(request):
+        h = request.match_info["hash"].strip().lower()
+        if not ID_HASH_RE.match(h):
+            raise web.HTTPBadRequest(text="Hash muss aus 32 Hex-Zeichen bestehen")
+        return h
+
+    async def body(request):
+        try:
+            data = await request.json()
+        except Exception:
+            raise web.HTTPBadRequest(text="Ungueltige Anfrage")
+        return data if isinstance(data, dict) else {}
+
+    def id_fail(exc):
+        return web.json_response({"error": str(exc)}, status=400)
+
+    @routes.get("/api/v1/bindu/identities")
+    async def identities(request):
+        return web.json_response(await run(idstore().listing))
+
+    @routes.post("/api/v1/bindu/identities/import")
+    async def identity_import(request):
+        data = await body(request)
+        text = str(data.get("base64", ""))
+        if len(text) > 400:
+            return id_fail(IdentityError("Eingabe zu lang."))
+        try:
+            h = await run(idstore().add_base64, text, str(data.get("name", "")))
+        except IdentityError as exc:
+            return id_fail(exc)
+        return web.json_response({"hash": h})
+
+    @routes.post("/api/v1/bindu/identities/generate")
+    async def identity_generate(request):
+        data = await body(request)
+        h = await run(idstore().generate, str(data.get("name", "")))
+        return web.json_response({"hash": h})
+
+    @routes.post("/api/v1/bindu/identities/{hash}/rename")
+    async def identity_rename(request):
+        data = await body(request)
+        try:
+            await run(idstore().rename, id_hash(request), str(data.get("name", "")))
+        except IdentityError as exc:
+            return id_fail(exc)
+        return web.json_response({})
+
+    @routes.post("/api/v1/bindu/identities/{hash}/remove")
+    async def identity_remove(request):
+        try:
+            await run(idstore().remove, id_hash(request))
+        except IdentityError as exc:
+            return id_fail(exc)
+        return web.json_response({})
+
+    @routes.post("/api/v1/bindu/identities/{hash}/activate")
+    async def identity_activate(request):
+        h = id_hash(request)
+        if h == chat.identity.hash.hex():
+            return id_fail(IdentityError("Diese Identity laeuft schon."))
+        try:
+            await run(idstore().activate, h)
+        except IdentityError as exc:
+            return id_fail(exc)
+        restart_soon()
+        return web.json_response({"restarting": True})
