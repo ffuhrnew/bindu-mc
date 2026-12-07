@@ -8,7 +8,9 @@
             </div>
 
             <div class="text-sm text-gray-600 dark:text-zinc-400">
-                Jede Identity ist eine eigene Adresse mit eigenen Chats. Bindu MC nutzt immer genau eine. Beim Wechseln startet es neu.
+                „Aktiv“ ist die Identity für Chat und eigenen Node (eigene LXMF- und Node-Adresse). Sie darf nur auf einem Server gleichzeitig laufen.
+                „Verwaltung“ ist die Identity, mit der sich der Nodes-Tab bei Nodes ausweist. Sie sendet sonst nichts und kann unabhängig von der aktiven gewählt werden.
+                Beim Wechseln der aktiven Identity startet Bindu MC neu.
                 Die Schlüssel bleiben auf diesem Gerät und lassen sich nicht über die Seite herunterladen.
             </div>
 
@@ -21,7 +23,8 @@
                 <li v-for="i in data.identities" :key="i.hash" class="p-3 space-y-1">
                     <div class="flex items-center gap-2">
                         <div class="font-semibold">{{ i.name || "(ohne Namen)" }}</div>
-                        <span v-if="i.active" class="rounded bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-200 px-2 text-xs">aktiv</span>
+                        <span v-if="i.active" class="rounded bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-200 px-2 text-xs">aktiv (Chat, Node)</span>
+                        <span v-if="i.verwaltung" class="rounded bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 px-2 text-xs">Verwaltung</span>
                     </div>
                     <div class="text-xs text-gray-600 dark:text-zinc-400">Identity</div>
                     <div class="break-all font-mono text-xs">{{ i.hash }}</div>
@@ -42,6 +45,7 @@
                         <button v-if="!i.active" type="button" :disabled="busy || !data.can_switch"
                                 class="rounded bg-gray-600 dark:bg-zinc-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
                                 @click="activate(i)">Verwenden</button>
+                        <button v-if="!i.verwaltung" type="button" :disabled="busy" class="rounded border border-gray-400 dark:border-zinc-600 px-3 py-2 text-sm" @click="setAdmin(i)">Für Node-Verwaltung nutzen</button>
                         <button type="button" :disabled="busy" class="rounded border border-gray-400 dark:border-zinc-600 px-3 py-2 text-sm" @click="rename(i)">Umbenennen</button>
                         <button v-if="!i.active" type="button" :disabled="busy" class="rounded border border-gray-400 dark:border-zinc-600 px-3 py-2 text-sm" @click="remove(i)">Entfernen</button>
                     </div>
@@ -138,6 +142,9 @@ export default {
                 this.newName = "";
                 await this.load();
             }
+        },
+        async setAdmin(i) {
+            if (await this.call(`/api/v1/bindu/identities/${i.hash}/verwaltung`)) await this.load();
         },
         async setAnnounce(i, on) {
             if (on && !window.confirm("Diese Identity darf danach announcen und ist im Netz sichtbar. Wirklich erlauben?")) {

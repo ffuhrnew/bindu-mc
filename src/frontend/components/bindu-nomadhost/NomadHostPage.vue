@@ -5,6 +5,7 @@
             <div class="text-sm text-gray-600 dark:text-zinc-400">
                 Bindu MC kann einen eigenen NomadNet-Node betreiben. Andere rufen deine Seiten mit jedem NomadNet-Client ab
                 (NomadNet, MeshChat, Bindu MC). Es werden nur feste Seiten ausgeliefert, keine Skripte.
+                Node-Adresse und LXMF-Adresse gehören zur aktiven Identity: Sie darf nicht gleichzeitig auf einem zweiten Server laufen.
             </div>
 
             <div v-if="loadError" class="rounded bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-200 p-2 text-sm">{{ loadError }}</div>

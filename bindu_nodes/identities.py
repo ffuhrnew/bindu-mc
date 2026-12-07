@@ -29,6 +29,36 @@ class IdentityError(Exception):
     pass
 
 
+def _admin_file(storage_dir):
+    return os.path.join(storage_dir, "identity-files", "verwaltung.json")
+
+
+def admin_hash(storage_dir):
+    """Hash der Identity, mit der sich Bindu gegenueber Nodes ausweist (None = die laufende Identity)."""
+    try:
+        with open(_admin_file(storage_dir), "r", encoding="utf-8") as f:
+            h = str(json.load(f).get("hash", "")).lower()
+        return h if HASH_RE.match(h) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def admin_identity(chat):
+    """Die Verwaltungs-Identity als RNS.Identity. Sie wird nur zum Ausweisen auf Links gebraucht,
+    sendet nichts und haelt keine Destination. Fehlt sie, gilt die laufende Identity."""
+    import RNS
+    h = admin_hash(chat.storage_dir)
+    if h:
+        path = os.path.join(chat.storage_dir, "identity-files", h + ".id")
+        try:
+            ident = RNS.Identity.from_file(path)
+            if ident is not None:
+                return ident
+        except Exception:
+            pass
+    return chat.identity
+
+
 class IdentityStore:
     def __init__(self, chat):
         import RNS
@@ -119,12 +149,23 @@ class IdentityStore:
                 "active": hexhash == running,
                 "has_data": os.path.isdir(os.path.join(self.storage_dir, "identities", hexhash)),
                 "announce_erlaubt": stumm.is_allowed(hexhash),
+                "verwaltung": hexhash == (admin_hash(self.storage_dir) or running),
             })
         items.sort(key=lambda i: (not i["active"], i["name"].lower(), i["hash"]))
         # Wechsel ist nur moeglich, wenn die Identity aus <storage>/identity kommt (nicht per Startparameter erzwungen)
         on_disk = self._active_hash_on_disk()
         return {"identities": items, "running": running, "can_switch": on_disk == running,
                 "pending": on_disk if on_disk and on_disk != running else None}
+
+    def set_admin(self, hexhash):
+        if not os.path.exists(self._path(hexhash)):
+            raise IdentityError("Identity unbekannt.")
+        path = _admin_file(self.storage_dir)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"hash": hexhash}, f)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
 
     def set_announce(self, hexhash, value):
         if not os.path.exists(self._path(hexhash)):

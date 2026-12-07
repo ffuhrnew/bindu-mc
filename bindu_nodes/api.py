@@ -27,7 +27,9 @@ class _Shim:
         self._nodes = {}   # bekannte NomadNet-Nodes: später aus der Announce-Datenbank von MeshChat
 
     def _load_identity(self, name):
-        return self._chat.identity if name else None
+        # Verwaltung: die gewaehlte Verwaltungs-Identity (sonst die laufende). Sie ist unabhaengig von der Chat-Identity.
+        from .identities import admin_identity
+        return admin_identity(self._chat) if name else None
 
 
 def register_routes(routes, chat):
@@ -54,7 +56,8 @@ def register_routes(routes, chat):
     @routes.get("/api/v1/bindu/nodes")
     async def nodes(request):
         data = await run(backend().state)
-        data["identity"] = chat.identity.hash.hex()
+        from .identities import admin_identity
+        data["identity"] = admin_identity(chat).hash.hex()
         return web.json_response(data)
 
     @routes.post("/api/v1/bindu/nodes/{dest}/add")
@@ -159,6 +162,21 @@ def register_routes(routes, chat):
             await run(idstore().set_announce, id_hash(request), bool(data.get("erlaubt")))
         except IdentityError as exc:
             return id_fail(exc)
+        return web.json_response({})
+
+    @routes.post("/api/v1/bindu/identities/{hash}/verwaltung")
+    async def identity_admin(request):
+        try:
+            await run(idstore().set_admin, id_hash(request))
+        except IdentityError as exc:
+            return id_fail(exc)
+        b = state["backend"]
+        if b is not None:  # offene Links tragen noch die alte Identity
+            for key in list(getattr(b, "_links", {})):
+                try:
+                    b._drop_link(*key)
+                except Exception:
+                    pass
         return web.json_response({})
 
     @routes.post("/api/v1/bindu/identities/{hash}/remove")
