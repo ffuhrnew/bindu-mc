@@ -314,12 +314,31 @@ class ReticulumMeshChat:
         async def index(request):
 
             comports = []
+            seen = set()
             for comport in list_ports.comports():
+                # in containers /sys lists host devices that have no node in /dev
+                if not os.path.exists(comport.device):
+                    continue
+                seen.add(comport.device)
                 comports.append({
                     "device": comport.device,
                     "product": comport.product,
                     "serial_number": comport.serial_number,
+                    "serial": comport.serial_number,
                 })
+
+            # stable names (udev symlinks, passed-through devices) that are not listed above
+            import glob
+            for pattern in ("/dev/ttyRNODE*", "/dev/serial/by-id/*"):
+                for device in sorted(glob.glob(pattern)):
+                    if device not in seen:
+                        seen.add(device)
+                        comports.append({
+                            "device": device,
+                            "product": "fester Name",
+                            "serial_number": None,
+                            "serial": None,
+                        })
 
             return web.json_response({
                 "comports": comports,
@@ -1756,8 +1775,18 @@ class ReticulumMeshChat:
                 if "hash" in interface and interface["hash"]:
                     interface["hash"] = interface["hash"].hex()
 
+            # newer RNS versions add more bytes fields (e.g. remote_transport_id)
+            def _hexify(value):
+                if isinstance(value, (bytes, bytearray)):
+                    return bytes(value).hex()
+                if isinstance(value, dict):
+                    return {k: _hexify(v) for k, v in value.items()}
+                if isinstance(value, (list, tuple)):
+                    return [_hexify(v) for v in value]
+                return value
+
             return web.json_response({
-                "interface_stats": interface_stats,
+                "interface_stats": _hexify(interface_stats),
             })
 
         # get path table
@@ -2063,6 +2092,10 @@ class ReticulumMeshChat:
                     print("failed to launch web browser")
 
         # create and run web app
+        # bindu-mc: Nodes-Tab (eigene Dateien in bindu_nodes/)
+        from bindu_nodes.api import register_routes as register_bindu_node_routes
+        register_bindu_node_routes(routes, self)
+
         app = web.Application(client_max_size=1024 * 1024 * 50)  # allow uploading files up to 50mb
         app.add_routes(routes)
         app.add_routes([web.static('/', get_file_path("public/"))])  # serve anything in public folder
@@ -2397,7 +2430,7 @@ class ReticulumMeshChat:
             "auto_send_failed_messages_to_propagation_node": self.config.auto_send_failed_messages_to_propagation_node.get(),
             "show_suggested_community_interfaces": self.config.show_suggested_community_interfaces.get(),
             "lxmf_local_propagation_node_enabled": self.config.lxmf_local_propagation_node_enabled.get(),
-            "lxmf_local_propagation_node_address_hash": self.message_router.propagation_destination.hexhash,
+            "lxmf_local_propagation_node_address_hash": getattr(self.message_router.propagation_destination, "hexhash", None),  # bindu-mc: LXMF >= 1.3 legt das Ziel erst beim Einschalten an
             "lxmf_preferred_propagation_node_destination_hash": self.config.lxmf_preferred_propagation_node_destination_hash.get(),
             "lxmf_preferred_propagation_node_auto_sync_interval_seconds": self.config.lxmf_preferred_propagation_node_auto_sync_interval_seconds.get(),
             "lxmf_preferred_propagation_node_last_synced_at": self.config.lxmf_preferred_propagation_node_last_synced_at.get(),

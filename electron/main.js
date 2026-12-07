@@ -89,16 +89,16 @@ function log(message) {
 
 function getDefaultStorageDir() {
 
-    // if we are running a windows portable exe, we want to use .reticulum-meshchat in the portable exe dir
-    // e.g if we launch "E:\Some\Path\MeshChat.exe" we want to use "E:\Some\Path\.reticulum-meshchat"
+    // if we are running a windows portable exe, we want to use .bindu-mc in the portable exe dir
+    // e.g if we launch "E:\Some\Path\MeshChat.exe" we want to use "E:\Some\Path\.bindu-mc"
     const portableExecutableDir = process.env.PORTABLE_EXECUTABLE_DIR;
     if(process.platform === "win32" && portableExecutableDir != null){
-        return path.join(portableExecutableDir, '.reticulum-meshchat');
+        return path.join(portableExecutableDir, '.bindu-mc');
     }
 
     // otherwise, we will fall back to putting the storage dir in the users home directory
-    // e.g: ~/.reticulum-meshchat
-    return path.join(app.getPath('home'), '.reticulum-meshchat');
+    // e.g: ~/.bindu-mc
+    return path.join(app.getPath('home'), '.bindu-mc');
 
 }
 
@@ -179,7 +179,7 @@ app.whenReady().then(async () => {
     }
 
     // find path to python/cxfreeze reticulum meshchat executable
-    const exeName = process.platform === "win32" ? "ReticulumMeshChat.exe" : "ReticulumMeshChat";
+    const exeName = process.platform === "win32" ? "BinduMC.exe" : "BinduMC";
     var exe = path.join(__dirname, `build/exe/${exeName}`);
 
     // if dist exe doesn't exist, check local build
