@@ -76,10 +76,10 @@ class IdentityStore:
     # -- Hilfen ------------------------------------------------------------------------------------------------
     def _load(self, key: bytes):
         if len(key) != KEY_LEN:
-            raise IdentityError("Keine gueltige Identity: erwartet werden genau %d Byte (Datei oder Base64)." % KEY_LEN)
+            raise IdentityError("Not a valid identity: exactly %d bytes expected (file or Base64)." % KEY_LEN)
         identity = self.RNS.Identity(create_keys=False)
         if not identity.load_private_key(key):
-            raise IdentityError("Identity konnte nicht geladen werden.")
+            raise IdentityError("The identity could not be loaded.")
         return identity
 
     def _path(self, hexhash):
@@ -159,7 +159,7 @@ class IdentityStore:
 
     def set_admin(self, hexhash):
         if not os.path.exists(self._path(hexhash)):
-            raise IdentityError("Identity unbekannt.")
+            raise IdentityError("Unknown identity.")
         path = _admin_file(self.storage_dir)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -169,7 +169,7 @@ class IdentityStore:
 
     def set_announce(self, hexhash, value):
         if not os.path.exists(self._path(hexhash)):
-            raise IdentityError("Identity unbekannt.")
+            raise IdentityError("Unknown identity.")
         stumm.set_allowed(self.storage_dir, hexhash, bool(value))
 
     def add(self, key: bytes, name: str):
@@ -178,7 +178,7 @@ class IdentityStore:
         with self._lock:
             path = self._path(hexhash)
             if os.path.exists(path):
-                raise IdentityError("Diese Identity ist schon vorhanden (%s)." % hexhash)
+                raise IdentityError("This identity already exists (%s)." % hexhash)
             self._write_key(path, key)
             names = self._names()
             names[hexhash] = (name or "").strip()[:60]
@@ -189,7 +189,7 @@ class IdentityStore:
         try:
             key = base64.b64decode("".join(text.split()), validate=True)
         except Exception:
-            raise IdentityError("Das ist kein gueltiges Base64.")
+            raise IdentityError("That is not valid Base64.")
         return self.add(key, name)
 
     def generate(self, name: str):
@@ -198,7 +198,7 @@ class IdentityStore:
 
     def rename(self, hexhash, name):
         if not os.path.exists(self._path(hexhash)):
-            raise IdentityError("Unbekannte Identity.")
+            raise IdentityError("Unknown identity.")
         with self._lock:
             names = self._names()
             names[hexhash] = (name or "").strip()[:60]
@@ -206,10 +206,10 @@ class IdentityStore:
 
     def remove(self, hexhash):
         if hexhash == self.chat.identity.hash.hex():
-            raise IdentityError("Die laufende Identity kann nicht entfernt werden. Erst eine andere waehlen.")
+            raise IdentityError("The running identity cannot be removed. Switch to another one first.")
         path = self._path(hexhash)
         if not os.path.exists(path):
-            raise IdentityError("Unbekannte Identity.")
+            raise IdentityError("Unknown identity.")
         with self._lock:
             os.makedirs(self.trash_dir, mode=0o700, exist_ok=True)
             shutil.move(path, os.path.join(self.trash_dir, "%s-%d.id" % (hexhash, int(time.time()))))
@@ -220,10 +220,10 @@ class IdentityStore:
     def activate(self, hexhash):
         """Legt die Identity als Startidentity ab. Der Neustart folgt getrennt (restart_soon)."""
         if self._active_hash_on_disk() != self.chat.identity.hash.hex():
-            raise IdentityError("Die Identity wurde per Startparameter vorgegeben. Ein Wechsel ist hier nicht moeglich.")
+            raise IdentityError("The identity was fixed by a start parameter. Switching is not possible here.")
         path = self._path(hexhash)
         if not os.path.exists(path):
-            raise IdentityError("Unbekannte Identity.")
+            raise IdentityError("Unknown identity.")
         with open(path, "rb") as f:
             key = f.read()
         self._load(key)  # nochmal pruefen, bevor die Startdatei ueberschrieben wird

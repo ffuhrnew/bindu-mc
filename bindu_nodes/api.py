@@ -50,7 +50,7 @@ def register_routes(routes, chat):
     def dest_of(request):
         dest = request.match_info["dest"].strip().lower()
         if not HASH_RE.match(dest):
-            raise web.HTTPBadRequest(text="Hash muss aus 32 Hex-Zeichen bestehen")
+            raise web.HTTPBadRequest(text="Hash must be 32 hex characters")
         return dest
 
     @routes.get("/api/v1/bindu/nodes")
@@ -88,9 +88,57 @@ def register_routes(routes, chat):
         except ProvisionError as exc:
             if exc.__class__.__name__ == "SchemaMissing":
                 info = await run(backend().info, dest, IDENTITY_NAME)
-                return web.json_response({"info": info, "schema": None, "values": {}, "schema_missing": True})
+                return web.json_response({"info": info, "schema": None, "values": {}, "schema_missing": True,
+                                          "donors": getattr(exc, "donors", [])})
             return fail(exc)
         return web.json_response(data)
+
+    @routes.post("/api/v1/bindu/nodes/{dest}/schema/fetch")
+    async def schema_fetch(request):
+        """Holt das Schema ueber Funk (kann Minuten dauern, Node kann haengen): nur auf ausdrueckliche Anforderung."""
+        dest = dest_of(request)
+        try:
+            data = await run(lambda: backend().overview(dest, IDENTITY_NAME, True))
+        except ProvisionError as exc:
+            return fail(exc)
+        return web.json_response(data)
+
+    @routes.post("/api/v1/bindu/nodes/{dest}/schema/adopt")
+    async def schema_adopt(request):
+        dest = dest_of(request)
+        donor = str((await request.json()).get("donor", "")) if request.can_read_body else ""
+        try:
+            await run(backend().adopt_schema, dest, IDENTITY_NAME, donor)
+            data = await run(lambda: backend().overview(dest, IDENTITY_NAME, False))
+        except ProvisionError as exc:
+            return fail(exc)
+        return web.json_response(data)
+
+    @routes.post("/api/v1/bindu/nodes/{dest}/state")
+    async def set_state(request):
+        """Schreibt Aenderungen in den ENTWURF des Nodes. Wirksam wird erst ein Commit."""
+        dest = dest_of(request)
+        try:
+            changes = (await request.json()).get("changes")
+            return web.json_response(await run(backend().set_state, dest, IDENTITY_NAME, changes))
+        except ProvisionError as exc:
+            return fail(exc)
+
+    @routes.post("/api/v1/bindu/nodes/{dest}/commit")
+    async def commit(request):
+        dest = dest_of(request)
+        try:
+            return web.json_response(await run(backend().commit, dest, IDENTITY_NAME))
+        except ProvisionError as exc:
+            return fail(exc)
+
+    @routes.post("/api/v1/bindu/nodes/{dest}/discard")
+    async def discard(request):
+        dest = dest_of(request)
+        try:
+            return web.json_response(await run(backend().discard, dest, IDENTITY_NAME))
+        except ProvisionError as exc:
+            return fail(exc)
 
     @routes.get("/api/v1/bindu/nodes/log")
     async def log(request):
@@ -111,14 +159,14 @@ def register_routes(routes, chat):
     def id_hash(request):
         h = request.match_info["hash"].strip().lower()
         if not ID_HASH_RE.match(h):
-            raise web.HTTPBadRequest(text="Hash muss aus 32 Hex-Zeichen bestehen")
+            raise web.HTTPBadRequest(text="Hash must be 32 hex characters")
         return h
 
     async def body(request):
         try:
             data = await request.json()
         except Exception:
-            raise web.HTTPBadRequest(text="Ungueltige Anfrage")
+            raise web.HTTPBadRequest(text="Invalid request")
         return data if isinstance(data, dict) else {}
 
     def id_fail(exc):
@@ -133,7 +181,7 @@ def register_routes(routes, chat):
         data = await body(request)
         text = str(data.get("base64", ""))
         if len(text) > 400:
-            return id_fail(IdentityError("Eingabe zu lang."))
+            return id_fail(IdentityError("Input too long."))
         try:
             h = await run(idstore().add_base64, text, str(data.get("name", "")))
         except IdentityError as exc:
@@ -191,7 +239,7 @@ def register_routes(routes, chat):
     async def identity_activate(request):
         h = id_hash(request)
         if h == chat.identity.hash.hex():
-            return id_fail(IdentityError("Diese Identity laeuft schon."))
+            return id_fail(IdentityError("This identity is already running."))
         try:
             await run(idstore().activate, h)
         except IdentityError as exc:
@@ -272,7 +320,7 @@ def register_routes(routes, chat):
         try:
             raw = _b64.b64decode(str(data.get("base64", "")), validate=True)
         except Exception:
-            return nh_fail(NomadHostError("Datei ist kein gueltiges Base64."))
+            return nh_fail(NomadHostError("The file is not valid Base64."))
         try:
             name = await run(nomad().write_file, request.match_info["name"], raw)
         except NomadHostError as exc:

@@ -93,15 +93,15 @@ class NomadHost:
             if name is not None:
                 name = str(name).strip()
                 if not name or len(name) > MAX_NAME_LEN:
-                    raise NomadHostError("Der Node-Name muss 1 bis %d Zeichen haben." % MAX_NAME_LEN)
+                    raise NomadHostError("The node name must be 1 to %d characters." % MAX_NAME_LEN)
                 self.cfg["name"] = name
             if interval_min is not None:
                 try:
                     interval_min = int(interval_min)
                 except (TypeError, ValueError):
-                    raise NomadHostError("Intervall muss eine Zahl in Minuten sein (0 = nur von Hand).")
+                    raise NomadHostError("The interval must be a number of minutes (0 = manual only).")
                 if interval_min != 0 and not (MIN_INTERVAL_MIN <= interval_min <= 7 * 24 * 60):
-                    raise NomadHostError("Intervall: 0 (nur von Hand) oder %d bis 10080 Minuten." % MIN_INTERVAL_MIN)
+                    raise NomadHostError("Interval: 0 (manual only) or %d to 10080 minutes." % MIN_INTERVAL_MIN)
                 self.cfg["interval_min"] = interval_min
             was = self.cfg["enabled"]
             if enabled is not None:
@@ -126,7 +126,7 @@ class NomadHost:
         if mu and not name.endswith(".mu"):
             name += ".mu"
         if not NAME_RE.match(name) or ".." in name:
-            raise NomadHostError("Ungueltiger Name (erlaubt: Buchstaben, Ziffern, . _ -; max. 64 Zeichen, kein Pfad).")
+            raise NomadHostError("Invalid name (allowed: letters, digits, . _ -; max. 64 characters, no path).")
         return name
 
     # -- Seiten ------------------------------------------------------------------------------------------------
@@ -146,13 +146,13 @@ class NomadHost:
             with open(os.path.join(self.pages_dir, name), "rb") as f:
                 return f.read().decode("utf-8", errors="replace")
         except FileNotFoundError:
-            raise NomadHostError("Seite nicht gefunden.")
+            raise NomadHostError("Page not found.")
 
     def write_page(self, name, content):
         name = self.check_name(name, mu=True)
         data = (content or "").encode("utf-8")
         if len(data) > MAX_PAGE_BYTES:
-            raise NomadHostError("Seite zu gross (max. %d KB)." % (MAX_PAGE_BYTES // 1024))
+            raise NomadHostError("Page too large (max. %d KB)." % (MAX_PAGE_BYTES // 1024))
         with self._lock:
             self._write(os.path.join(self.pages_dir, name), data)
             self._sync()
@@ -164,14 +164,14 @@ class NomadHost:
             try:
                 os.remove(os.path.join(self.pages_dir, name))
             except FileNotFoundError:
-                raise NomadHostError("Seite nicht gefunden.")
+                raise NomadHostError("Page not found.")
             self._sync()
 
     # -- Dateien -----------------------------------------------------------------------------------------------
     def write_file(self, name, data):
         name = self.check_name(name)
         if len(data) > MAX_FILE_BYTES:
-            raise NomadHostError("Datei zu gross (max. %d MB)." % (MAX_FILE_BYTES // 1024 // 1024))
+            raise NomadHostError("File too large (max. %d MB)." % (MAX_FILE_BYTES // 1024 // 1024))
         with self._lock:
             self._write(os.path.join(self.files_dir, name), data)
             self._sync()
@@ -183,7 +183,7 @@ class NomadHost:
             try:
                 os.remove(os.path.join(self.files_dir, name))
             except FileNotFoundError:
-                raise NomadHostError("Datei nicht gefunden.")
+                raise NomadHostError("File not found.")
             self._sync()
 
     # -- Reticulum ---------------------------------------------------------------------------------------------
@@ -276,10 +276,10 @@ class NomadHost:
     def announce(self):
         from . import stumm
         if not self.cfg["enabled"]:
-            raise NomadHostError("Der Node ist ausgeschaltet.")
+            raise NomadHostError("The node is switched off.")
         if not stumm.is_allowed(self.identity_hash):
-            raise NomadHostError("Diese Identity darf nicht announcen. Freigeben unter Identitäten (Announces erlauben) "
-                                 "oder eine andere Identity für den Node verwenden.")
+            raise NomadHostError("This identity is not allowed to announce. Allow it under Identities (Allow announces) "
+                                 "or use a different identity for the node.")
         with self._lock:
             self._ensure_destination().announce(app_data=self.cfg["name"].encode("utf-8"))
             self.last_announce = time.time()

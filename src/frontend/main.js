@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { createApp, defineAsyncComponent } from 'vue';
 import { createRouter, createWebHashHistory } from 'vue-router';
+import BinduI18n from './js/BinduI18n.js';
 import vClickOutside from "click-outside-vue3";
 import "./style.css";
 import "./fonts/RobotoMonoNerdFont/font.css";
@@ -108,4 +109,5 @@ createApp(App)
     .use(router)
     .use(vuetify)
     .use(vClickOutside)
+    .use(BinduI18n)
     .mount('#app');
