@@ -5,7 +5,7 @@
   "main": "electron/main.js",
   "scripts": {
     "watch": "npm run build-frontend -- --watch",
-    "build-frontend": "vite build",
+    "build-frontend": "vite build && sh scripts/build-plugins.sh",
     "build-backend": "python setup.py build",
     "build": "npm run build-frontend && npm run build-backend",
     "electron-postinstall": "electron-builder install-app-deps",

@@ -4,7 +4,7 @@
 
             <!-- list -->
             <template v-if="!selected">
-                <h1 class="text-lg font-semibold">{{ $t("nav.nodes") }}</h1>
+                <h1 class="text-lg font-semibold">{{ $t("nodes.title") }}</h1>
 
                 <div class="rounded border border-gray-200 dark:border-zinc-700 p-3 text-sm space-y-1">
                     <div class="font-semibold">{{ $t("nodes.your_identity") }}</div>

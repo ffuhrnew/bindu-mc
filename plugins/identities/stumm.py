@@ -67,26 +67,23 @@ def blocked_count():
     return _state["blocked"]
 
 
-def install(storage_dir, running_identity_hash):
-    """Vor dem Start von LXMF und Co. aufrufen (also direkt nach RNS.Reticulum)."""
-    import RNS
+def init(storage_dir, running_identity_hash):
+    """Ordner und laufende Identity merken (vor dem ersten Announce aufrufen)."""
     _state["dir"] = storage_dir
     _state["running"] = running_identity_hash
-    if _state["installed"]:
-        return
-    original = RNS.Destination.announce
-
-    def guarded(self, *args, **kwargs):
-        ident = getattr(self, "identity", None)
-        if ident is not None and ident.hash is not None:
-            h = ident.hash.hex()
-            if _managed(h) and h not in allowed_set():
-                _state["blocked"] += 1
-                art = "path request answer" if kwargs.get("path_response") else "announce"
-                RNS.log("bindu: %s from %s (%s) blocked, identity is not allowed to announce" % (
-                    art, RNS.prettyhexrep(self.hash), h[:8]), RNS.LOG_NOTICE)
-                return None
-        return original(self, *args, **kwargs)
-
-    RNS.Destination.announce = guarded
     _state["installed"] = True
+
+
+def check(identity_hex, destination=None, path_response=False):
+    """Announce-Filter fuer den Plugin-Host: False sperrt. Nur von Bindu verwaltete Identities werden geprueft."""
+    if not _state["installed"]:
+        return True
+    if _managed(identity_hex) and identity_hex not in allowed_set():
+        if destination is not None:  # ohne Destination (Vorabfrage durch MeshChat) bleibt es still
+            import RNS
+            _state["blocked"] += 1
+            art = "path request answer" if path_response else "announce"
+            RNS.log("bindu: %s from %s (%s) blocked, identity is not allowed to announce" % (
+                art, RNS.prettyhexrep(destination.hash), identity_hex[:8]), RNS.LOG_NOTICE)
+        return False
+    return True

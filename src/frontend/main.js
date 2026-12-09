@@ -2,6 +2,7 @@ import axios from 'axios';
 import { createApp, defineAsyncComponent } from 'vue';
 import { createRouter, createWebHashHistory } from 'vue-router';
 import BinduI18n from './js/BinduI18n.js';
+import { loadPlugins } from './js/BinduPlugins.js';
 import vClickOutside from "click-outside-vue3";
 import "./style.css";
 import "./fonts/RobotoMonoNerdFont/font.css";
@@ -26,21 +27,6 @@ const router = createRouter({
             name: "about",
             path: '/about',
             component: defineAsyncComponent(() => import("./components/about/AboutPage.vue")),
-        },
-        {
-            name: "bindu-identities",
-            path: '/identities',
-            component: defineAsyncComponent(() => import("./components/bindu-identities/IdentitiesPage.vue")),
-        },
-        {
-            name: "bindu-nomadhost",
-            path: '/mynode',
-            component: defineAsyncComponent(() => import("./components/bindu-nomadhost/NomadHostPage.vue")),
-        },
-        {
-            name: "bindu-nodes",
-            path: '/nodes',
-            component: defineAsyncComponent(() => import("./components/bindu-nodes/NodesPage.vue")),
         },
         {
             name: "interfaces",
@@ -105,9 +91,12 @@ const router = createRouter({
     ],
 })
 
-createApp(App)
-    .use(router)
-    .use(vuetify)
-    .use(vClickOutside)
-    .use(BinduI18n)
-    .mount('#app');
+// Plugins zuerst laden (Routen, Seitenleiste, Texte), dann die App starten
+loadPlugins(router).finally(() => {
+    createApp(App)
+        .use(router)
+        .use(vuetify)
+        .use(vClickOutside)
+        .use(BinduI18n)
+        .mount('#app');
+});

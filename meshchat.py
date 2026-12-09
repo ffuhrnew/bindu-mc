@@ -114,9 +114,12 @@ class ReticulumMeshChat:
         self.reticulum = RNS.Reticulum(reticulum_config_dir)
         self.identity = identity
 
-        # bindu-mc: Identities senden nur Announces, wenn sie freigegeben sind (siehe bindu_nodes/stumm.py)
-        from bindu_nodes import stumm as bindu_stumm
-        bindu_stumm.install(self.storage_dir, self.identity.hash.hex())
+        # bindu-mc: Plugin-Anschluss (siehe bindu_plugins/host.py). Der Announce-Schutz muss vor dem ersten Announce stehen.
+        from bindu_plugins.host import PluginHost
+        plugin_data_dir = os.path.join(self.storage_dir, "plugins")
+        self.plugins = PluginHost(self, None, roots=[get_file_path("plugins"), plugin_data_dir], config_dir=plugin_data_dir)
+        self.plugins.install_announce_guard()
+        self.plugins.load()
 
         # init lxmf router
         self.message_router = LXMF.LXMRouter(identity=self.identity, storagepath=lxmf_router_path)
@@ -2096,12 +2099,12 @@ class ReticulumMeshChat:
                     print("failed to launch web browser")
 
         # create and run web app
-        # bindu-mc: Nodes-Tab (eigene Dateien in bindu_nodes/)
-        from bindu_nodes.api import register_routes as register_bindu_node_routes
-        register_bindu_node_routes(routes, self)
+        # bindu-mc: Plugins starten (zum Beispiel der eigene NomadNet-Node)
+        self.plugins.ready()
 
         app = web.Application(client_max_size=1024 * 1024 * 50)  # allow uploading files up to 50mb
         app.add_routes(routes)
+        app.add_routes(self.plugins.routes)  # bindu-mc: Routen und Dateien der Plugins
         app.add_routes([web.static('/', get_file_path("public/"))])  # serve anything in public folder
         app.on_shutdown.append(self.shutdown)  # need to force close websockets and stop reticulum now
         app.on_startup.append(on_startup)
@@ -2110,9 +2113,8 @@ class ReticulumMeshChat:
     # handle announcing
     async def announce(self):
 
-        # bindu-mc: gesperrte Identity sendet nichts und tut auch nicht so
-        from bindu_nodes import stumm as bindu_stumm
-        if not bindu_stumm.is_allowed(self.identity.hash.hex()):
+        # bindu-mc: Plugins (Announce-Sperre) duerfen den Announce verhindern, dann tut MeshChat auch nicht so
+        if not self.plugins.allow_announce(self.identity.hash.hex()):
             return
 
         # update last announced at timestamp

@@ -39,10 +39,11 @@ class NomadHostError(Exception):
 
 
 class NomadHost:
-    def __init__(self, chat):
+    def __init__(self, chat, announce_allowed=None):
         import RNS
         self.RNS = RNS
         self.chat = chat
+        self._allowed = announce_allowed or (lambda identity_hex: True)  # vom Plugin 'identities' geliefert
         self.identity = chat.identity
         self.identity_hash = self.identity.hash.hex()
         self.base = os.path.join(chat.storage_dir, "identities", self.identity_hash, "nomadnode")
@@ -274,10 +275,9 @@ class NomadHost:
                     self.RNS.log("bindu/nomadhost: Announce fehlgeschlagen: %s" % exc, self.RNS.LOG_ERROR)
 
     def announce(self):
-        from . import stumm
         if not self.cfg["enabled"]:
             raise NomadHostError("The node is switched off.")
-        if not stumm.is_allowed(self.identity_hash):
+        if not self._allowed(self.identity_hash):
             raise NomadHostError("This identity is not allowed to announce. Allow it under Identities (Allow announces) "
                                  "or use a different identity for the node.")
         with self._lock:
@@ -307,7 +307,7 @@ class NomadHost:
                 "destination_hash": dest.hash.hex() if dest is not None else self._expected_hash(),
                 "pages": self._listing(self.pages_dir, ".mu"),
                 "files": self._listing(self.files_dir),
-                "announce_erlaubt": __import__("bindu_nodes.stumm", fromlist=["x"]).is_allowed(self.identity_hash),
+                "announce_erlaubt": bool(self._allowed(self.identity_hash)),
                 "last_announce": self.last_announce,
                 "announce_count": self.announce_count,
                 "requests_served": self.requests_served,

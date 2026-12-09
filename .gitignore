@@ -12,3 +12,6 @@ storage/
 
 __pycache__/
 *.pyc
+
+# bindu-mc: gebaute Plugin-Oberflaechen
+plugins/*/dist/

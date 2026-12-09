@@ -4,6 +4,7 @@
 #
 #   sh deploy/update.sh                 # aktuellen Branch holen, bauen, Pakete aktualisieren, Dienst neu starten
 #   BRANCH=nodes-tab sh deploy/update.sh
+#   sh scripts/build-plugins.sh [name]  # nur Plugin-Oberflaechen neu bauen (Kern bleibt unberuehrt)
 #   SKIP_BUILD=1 sh deploy/update.sh    # Frontend nicht neu bauen (z. B. nur Python geändert)
 #   SKIP_SERVICE=1 sh deploy/update.sh  # Dienst nicht anfassen
 #   MODE=standalone sh deploy/update.sh # Geraet ohne rnsd (einmalig angeben, der Modus bleibt danach)
@@ -20,6 +21,7 @@ if [ "${SKIP_BUILD:-0}" != 1 ]; then
   command -v npm >/dev/null 2>&1 || { echo "npm fehlt: sudo apt install -y nodejs npm"; exit 1; }
   npm ci --ignore-scripts
   npx vite build
+  sh scripts/build-plugins.sh
 fi
 [ -f public/index.html ] || { echo "public/index.html fehlt, Frontend wurde nicht gebaut"; exit 1; }
 

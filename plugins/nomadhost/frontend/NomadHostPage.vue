@@ -1,7 +1,7 @@
 <template>
     <div class="flex flex-col flex-1 overflow-hidden min-w-0 sm:min-w-[500px] dark:bg-zinc-950">
         <div class="overflow-y-auto p-3 space-y-3 text-gray-900 dark:text-zinc-100">
-            <h1 class="text-lg font-semibold">{{ $t("nav.mynode") }}</h1>
+            <h1 class="text-lg font-semibold">{{ $t("host.title") }}</h1>
             <div class="text-sm text-gray-600 dark:text-zinc-400 space-y-1">
                 <div>{{ $t("host.intro") }}</div>
                 <div>{{ $t("host.intro_identity") }}</div>

@@ -1,7 +1,7 @@
 <template>
     <div class="flex flex-col flex-1 overflow-hidden min-w-0 sm:min-w-[500px] dark:bg-zinc-950">
         <div class="overflow-y-auto p-3 space-y-3 text-gray-900 dark:text-zinc-100">
-            <h1 class="text-lg font-semibold">{{ $t("nav.identities") }}</h1>
+            <h1 class="text-lg font-semibold">{{ $t("ids.title") }}</h1>
 
             <div v-if="restarting" class="rounded bg-yellow-100 dark:bg-yellow-950 text-yellow-900 dark:text-yellow-100 p-3 text-sm">
                 {{ $t("ids.restarting") }}

@@ -23,13 +23,14 @@ setup(
                 # https://github.com/marcelotduarte/cx_Freeze/discussions/2039
                 # https://github.com/marcelotduarte/cx_Freeze/issues/2041
                 'RNS',
-                # bindu-mc: Nodes-Tab (wird in meshchat.py erst beim Start importiert)
-                'bindu_nodes',
+                # bindu-mc: Plugin-Host (wird in meshchat.py erst beim Start importiert)
+                'bindu_plugins',
             ],
             # files that are required
             'include_files': [
                 'package.json', # used to determine app version from python
                 'public/', # static files served by web server
+                'plugins/', # bindu-mc: mitgelieferte Plugins (Python + gebaute Oberflaeche)
             ],
             # slim down the build by excluding these unused libs
             'excludes': [
