@@ -79,6 +79,11 @@ const router = createRouter({
             component: defineAsyncComponent(() => import("./components/profile/ProfileIconPage.vue")),
         },
         {
+            name: "plugins",
+            path: '/plugins',
+            component: defineAsyncComponent(() => import("./components/plugins/PluginsPage.vue")),
+        },
+        {
             name: "settings",
             path: '/settings',
             component: defineAsyncComponent(() => import("./components/settings/SettingsPage.vue")),

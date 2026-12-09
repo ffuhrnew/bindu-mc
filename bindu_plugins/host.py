@@ -10,7 +10,7 @@ Ein Plugin ist ein Ordner:
 
 Gesucht wird in <Programmordner>/plugins (mitgeliefert) und <Datenordner>/plugins (selbst installiert);
 bei gleichem Namen gewinnt der Datenordner. <Datenordner>/plugins/plugins.json kann Plugins abschalten:
-    {"disabled": ["nomadhost"]}
+    {"disabled": ["nomadhost"]}     oder      {"enabled": []}  (nackter Kern, nur Genanntes wird geladen)
 
 Der Kern kennt drei Einhaengepunkte:
   1. Backend laden:     PluginHost.load()  -> plugin.register(ctx)
@@ -84,16 +84,39 @@ class PluginHost:
         self.status = {}  # name -> {"status": ok|disabled|error, "error": ..., "manifest": {...}, "dir": ...}
         self._loaded = False
         self._guard_installed = False
+        self.dirty = False  # Einstellungen geaendert, Neustart noetig
 
     # -- Suche ------------------------------------------------------------------------------------------------
-    def _disabled(self):
-        if not self.config_dir:
-            return set()
+    def _config_path(self):
+        return os.path.join(self.config_dir, "plugins.json") if self.config_dir else None
+
+    def _config(self):
+        path = self._config_path()
+        if not path:
+            return {}
         try:
-            with open(os.path.join(self.config_dir, "plugins.json"), "r", encoding="utf-8") as f:
-                return {str(n) for n in json.load(f).get("disabled", [])}
-        except (OSError, ValueError, AttributeError):
-            return set()
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _is_enabled(self, name, cfg):
+        """plugins.json: {"enabled": [...]} = nur diese laden; sonst alle ausser {"disabled": [...]}."""
+        if isinstance(cfg.get("enabled"), list):
+            return name in {str(n) for n in cfg["enabled"]}
+        return name not in {str(n) for n in cfg.get("disabled", [])}
+
+    def _save_enabled(self, names):
+        path = self._config_path()
+        if not path:
+            raise PluginError("no data directory")
+        os.makedirs(self.config_dir, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"enabled": sorted(names)}, f, indent=2)
+        os.replace(tmp, path)
+        self.dirty = True
 
     def discover(self):
         found = {}
@@ -124,12 +147,12 @@ class PluginHost:
         if self._loaded:
             return
         self._loaded = True
-        disabled = self._disabled()
+        cfg = self._config()
         found = self.discover()
         order = sorted(found, key=lambda n: (found[n][1].get("order", 100), n))
         for name in order:
             folder, manifest = found[name]
-            if name in disabled:
+            if not self._is_enabled(name, cfg):
                 self.status[name] = {"status": "disabled", "manifest": manifest, "dir": folder}
                 continue
             try:
@@ -202,13 +225,104 @@ class PluginHost:
         self._guard_installed = True
 
     # -- Oberflaeche ------------------------------------------------------------------------------------------
+    def _all_names(self):
+        names = set(self.status)
+        names.update(self.discover())
+        return names
+
+    def set_enabled(self, name, flag):
+        if name not in self._all_names():
+            raise PluginError("unknown plugin")
+        cfg = self._config()
+        current = {n for n in self._all_names() if self._is_enabled(n, cfg)}
+        if flag:
+            current.add(name)
+        else:
+            current.discard(name)
+        self._save_enabled(current)
+
+    def install_zip(self, data):
+        """Entpackt ein Plugin-ZIP (manifest.json im Wurzelordner oder in genau einem Unterordner)
+        nach <Datenordner>/plugins/<name>. Das Plugin ist danach AUS, bis es eingeschaltet wird."""
+        import io, shutil, tempfile, zipfile
+        if not self.config_dir:
+            raise PluginError("no data directory")
+        try:
+            zf = zipfile.ZipFile(io.BytesIO(data))
+        except zipfile.BadZipFile:
+            raise PluginError("not a zip file")
+        infos = zf.infolist()
+        if len(infos) > 2000 or sum(i.file_size for i in infos) > 64 * 1024 * 1024:
+            raise PluginError("zip too large")
+        for i in infos:
+            parts = i.filename.replace("\\", "/").split("/")
+            if i.filename.startswith("/") or ".." in parts or ((i.external_attr >> 16) & 0o170000) == 0o120000:
+                raise PluginError("unsafe path in zip: %s" % i.filename)
+        names = [i.filename for i in infos]
+        if "manifest.json" in names:
+            prefix = ""
+        else:
+            tops = {n.split("/")[0] for n in names if n.strip("/")}
+            prefix = (next(iter(tops)) + "/") if len(tops) == 1 and (next(iter(tops)) + "/manifest.json") in names else None
+        if prefix is None:
+            raise PluginError("manifest.json not found in zip")
+        try:
+            manifest = json.loads(zf.read(prefix + "manifest.json").decode("utf-8"))
+            name = str(manifest.get("name", ""))
+        except Exception:
+            raise PluginError("manifest.json unusable")
+        if not NAME_RE.match(name):
+            raise PluginError("invalid plugin name")
+        if manifest.get("python") and (prefix + str(manifest["python"])) not in names:
+            raise PluginError("plugin file %s missing" % manifest["python"])
+        target = os.path.join(self.config_dir, name)
+        tmp = tempfile.mkdtemp(prefix=".install-", dir=self._ensure_dir())
+        try:
+            for i in infos:
+                if not i.filename.startswith(prefix) or i.is_dir():
+                    continue
+                rel = i.filename[len(prefix):]
+                dest = os.path.join(tmp, rel)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with zf.open(i) as src, open(dest, "wb") as out:
+                    shutil.copyfileobj(src, out)
+            if os.path.isdir(target):
+                shutil.rmtree(target)
+            os.replace(tmp, target)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        # neues Plugin: nur in der Liste, nicht eingeschaltet
+        cfg = self._config()
+        self._save_enabled({n for n in self._all_names() if n != name and self._is_enabled(n, cfg)})
+        return name
+
+    def _ensure_dir(self):
+        os.makedirs(self.config_dir, exist_ok=True)
+        return self.config_dir
+
+    def remove(self, name):
+        import shutil
+        found = self.discover().get(name)
+        if not found or os.path.dirname(os.path.abspath(found[0])) != os.path.abspath(self.config_dir or ""):
+            raise PluginError("only plugins from the data folder can be removed")
+        shutil.rmtree(found[0])
+        cfg = self._config()
+        self._save_enabled({n for n in self._all_names() if n != name and self._is_enabled(n, cfg)})
+
     def listing(self):
         out = []
-        for name, st in sorted(self.status.items()):
+        entries = dict(self.status)
+        for name, (folder, manifest) in self.discover().items():  # frisch installierte, noch nicht geladene
+            if name not in entries or entries[name]["dir"] != folder:
+                entries[name] = {"status": "disabled", "manifest": manifest, "dir": folder}
+        for name, st in sorted(entries.items()):
             m = st["manifest"]
             dist = os.path.join(st["dir"], "dist")
             entry = {
                 "name": name, "title": m.get("title", name), "version": m.get("version", ""),
+                "description": m.get("description", ""), "critical": bool(m.get("critical")),
+                "source": "user" if self.config_dir and os.path.dirname(os.path.abspath(st["dir"])) == os.path.abspath(self.config_dir) else "bundled",
+                "enabled": st["status"] != "disabled",
                 "status": st["status"], "error": st.get("error"),
                 "nav": m.get("nav", []) if st["status"] == "ok" else [],
                 "frontend": None, "css": None,
@@ -227,4 +341,52 @@ class PluginHost:
 
         @self.routes.get("/api/v1/plugins")
         async def plugins(request):
-            return web.json_response({"plugins": host.listing()})
+            return web.json_response({
+                "plugins": host.listing(), "pending_restart": host.dirty,
+                "can_restart": bool(os.environ.get("INVOCATION_ID")),  # laeuft unter systemd, wird neu gestartet
+            })
+
+        @self.routes.post("/api/v1/plugins/{name}/enabled")
+        async def plugin_enabled(request):
+            try:
+                body = await request.json()
+                host.set_enabled(request.match_info["name"], bool(body.get("enabled")))
+            except PluginError as exc:
+                return web.json_response({"error": str(exc)}, status=400)
+            return web.json_response({"ok": True, "pending_restart": host.dirty})
+
+        @self.routes.post("/api/v1/plugins/install")
+        async def plugin_install(request):
+            reader = await request.multipart()
+            field = await reader.next()
+            if field is None or field.name != "file":
+                return web.json_response({"error": "file missing"}, status=400)
+            data = bytearray()
+            while True:
+                chunk = await field.read_chunk()
+                if not chunk:
+                    break
+                data.extend(chunk)
+                if len(data) > 32 * 1024 * 1024:
+                    return web.json_response({"error": "file too large"}, status=400)
+            try:
+                name = host.install_zip(bytes(data))
+            except PluginError as exc:
+                return web.json_response({"error": str(exc)}, status=400)
+            return web.json_response({"ok": True, "name": name, "pending_restart": host.dirty})
+
+        @self.routes.delete("/api/v1/plugins/{name}")
+        async def plugin_remove(request):
+            try:
+                host.remove(request.match_info["name"])
+            except PluginError as exc:
+                return web.json_response({"error": str(exc)}, status=400)
+            return web.json_response({"ok": True, "pending_restart": host.dirty})
+
+        @self.routes.post("/api/v1/plugins/restart")
+        async def plugin_restart(request):
+            if not os.environ.get("INVOCATION_ID"):
+                return web.json_response({"error": "not running under systemd; restart manually"}, status=400)
+            import asyncio
+            asyncio.get_event_loop().call_later(0.5, lambda: os._exit(3))  # on-failure: systemd startet neu
+            return web.json_response({"ok": True})
